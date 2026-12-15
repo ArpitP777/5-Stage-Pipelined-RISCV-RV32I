@@ -1,19 +1,22 @@
+`timescale 1ns/1ps
+
 module cu(
     input [6:0] funct7,
     input [2:0] funct3,
     input [6:0] opcode,
 
-    output reg [1:0] pc_sel,
+    output reg uses_rs1,
+    output reg uses_rs2,
+    output reg branch,
+    output reg jal,
+    output reg jalr,
     output reg [1:0] result_sel,
     output reg wr_mem,
     output reg [3:0] alu_ctrl,
     output reg alu_sel,
     output reg a_sel,
     output reg [2:0] imm_sel,
-    output reg wr_reg,
-
-    input zero,
-    input less
+    output reg wr_reg
 );
 
     localparam R = 7'b0110011;
