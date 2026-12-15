@@ -22,14 +22,14 @@ module cu(
     localparam R = 7'b0110011;
     localparam I = 7'b0010011;
     localparam I_L = 7'b0000011;
-    localparam I_J = 7'b1101111;
+    localparam JAL = 7'b1101111;
     localparam S = 7'b0100011;
     localparam B = 7'b1100011;
-    localparam J = 7'b1100111;
+    localparam JALR = 7'b1100111;
     localparam LUI = 7'b0110111;
     localparam AUIPC = 7'b0010111;
 
-    //ALU ctrl
+    //alu controls
     localparam ADD = 4'b0000;
     localparam SUB = 4'b0001;
     localparam AND = 4'b0010;
@@ -50,8 +50,16 @@ module cu(
         wr_reg = 1'b0;
         a_sel = 1'b0;
 
+        uses_rs1 = 1'b0;
+        uses_rs2 = 1'b0;
+        branch = 1'b0;
+        jal = 1'b0;
+        jalr = 1'b0;
+
         case(opcode)
             R: begin
+                uses_rs1 = 1'b1;
+                uses_rs2 = 1'b1;
                 wr_reg = 1'b1;
                 case (funct3)
                     3'b000: alu_ctrl = (funct7 == 7'b0000000)?ADD:SUB; // add / sub
@@ -67,6 +75,7 @@ module cu(
             end
 
             I: begin
+                uses_rs1 = 1'b1;
                 alu_sel = 1'b1;
                 wr_reg = 1'b1;
                 case (funct3)
@@ -83,13 +92,15 @@ module cu(
             end
 
             I_L: begin // load
+                uses_rs1 = 1'b1;
                 result_sel = 2'b01;
                 alu_sel = 1'b1;
                 wr_reg = 1'b1;
                 alu_ctrl = ADD;
             end
 
-            I_J: begin // jal
+            JAL: begin // jal
+                jal = 1'b1;
                 imm_sel = 3'b011;
                 alu_sel = 1'b1;
                 wr_reg = 1'b1;
@@ -97,13 +108,18 @@ module cu(
             end
 
             S: begin // store
+                uses_rs1 = 1'b1;
+                uses_rs2 = 1'b1;
                 wr_mem = 1'b1;
                 alu_sel = 1'b1;
                 imm_sel = 3'b001;
                 alu_ctrl = ADD;
             end
 
-            B: begin // only pick the ALU compare operation here
+            B: begin // EX resolves the comparison with forwarded operands.
+                uses_rs1 = 1'b1;
+                uses_rs2 = 1'b1;
+                branch = 1'b1;
                 imm_sel = 3'b010;
                 case(funct3)
                     3'b000: alu_ctrl = SUB;   // beq
@@ -116,7 +132,9 @@ module cu(
                 endcase
             end
 
-            J: begin // jalr
+            JALR: begin // jalr
+                uses_rs1 = 1'b1;
+                jalr = 1'b1;
                 alu_sel = 1'b1;
                 wr_reg = 1'b1;
                 result_sel = 2'b10;
@@ -136,26 +154,6 @@ module cu(
                 wr_reg = 1'b1;
             end
 
-        endcase
-    end
-
-    always @(*) begin
-        pc_sel = 2'b01;
-        case (opcode)
-            I_J: pc_sel = 2'b00;   // jal
-            J:   pc_sel = 2'b10;   // jalr
-            B: begin
-                case (funct3)
-                    3'b000: pc_sel = zero ? 2'b00 : 2'b01;  // beq
-                    3'b001: pc_sel = zero ? 2'b01 : 2'b00;  // bne
-                    3'b100: pc_sel = less ? 2'b00 : 2'b01;  // blt
-                    3'b101: pc_sel = less ? 2'b01 : 2'b00;  // bge
-                    3'b110: pc_sel = less ? 2'b00 : 2'b01;  // bltu
-                    3'b111: pc_sel = less ? 2'b01 : 2'b00;  // bgeu
-                    default: pc_sel = 2'b01;
-                endcase
-            end
-            default: pc_sel = 2'b01;
         endcase
     end
 
