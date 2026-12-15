@@ -13,10 +13,10 @@ module reg_mem(
 );
 
     reg [31:0] registers [0:31];
-
+    wire write_enable = wr_reg && (rd != 5'd0);
     always @(*) begin
-        rd_1 = registers[rs1];
-        rd_2 = registers[rs2];
+        rd_1 = (write_enable && rd == rs1) ? result : registers[rs1];
+        rd_2 = (write_enable && rd == rs2) ? result : registers[rs2];
     end
 
     integer i;
@@ -27,7 +27,7 @@ module reg_mem(
                 registers[i] <= 0;
             end
         end
-        else if(wr_reg && rd != 5'd0) begin
+        else if(write_enable) begin
             registers[rd] <= result;
         end
     end
