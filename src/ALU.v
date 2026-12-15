@@ -22,28 +22,25 @@ module alu(
         less = 1'b0;
         zero = 1'b0;
         alu_out = 32'd0;
-        case(alu_ctrl)
-                ADD: alu_out = a+b;
-                SUB: begin
-                    alu_out = a-b;
-                    zero = !(a-b)?1:0;
-                    end
-                AND: alu_out = a&b;
-                OR: alu_out = a | b;
-                XOR: alu_out = a^b;
-                SLL: alu_out = a<<b[4:0];
-                SRL: alu_out = a>>b[4:0];
-                SRA: alu_out = $signed(a)>>>b[4:0];
-                SLT: begin
-                    less = ($signed(a)<$signed(b));
-                    alu_out = less?32'b1:32'b0;
-                    end 
-                SLTU: begin
-                    less = (a<b);
-                    alu_out = less?32'b1:32'b0;
-                    end
+        case (alu_ctrl)
+            ADD:  alu_out = a + b;
+            SUB:  alu_out = a - b;
+            AND:  alu_out = a & b;
+            OR:   alu_out = a | b;
+            XOR:  alu_out = a ^ b;
+            SLL:  alu_out = a << b[4:0];
+            SRL:  alu_out = a >> b[4:0];
+            SRA:  alu_out = $signed(a) >>> b[4:0];
+            SLT: begin
+                less = ($signed(a) < $signed(b));
+                alu_out = {31'd0, less};
+            end
+            SLTU: begin
+                less = (a < b);
+                alu_out = {31'd0, less};
+            end
+            default: alu_out = 32'd0;
         endcase
         zero = alu_out == 32'd0;
     end
-
 endmodule
