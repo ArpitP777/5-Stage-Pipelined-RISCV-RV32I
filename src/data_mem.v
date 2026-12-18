@@ -25,7 +25,7 @@ module data_mem(
             LH: rd_data = {{16{mem[addr+1][7]}}, mem[addr+1], mem[addr]};           //half
             LHU: rd_data = {16'b0, mem[addr+1], mem[addr]};
             LW: rd_data = {mem[addr+3], mem[addr+2], mem[addr+1], mem[addr]};       //full word for last address + 1 th instruction it is fetched from the starting address
-            default: rd_data = {mem[addr+3], mem[addr+2], mem[addr+1], mem[addr]};   
+            default: rd_data = 32'd0;   
         endcase
     end
 
