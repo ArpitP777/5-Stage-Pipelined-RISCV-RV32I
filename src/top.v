@@ -28,19 +28,20 @@ module top(
     reg [1:0] ex_mem_result_sel;
     reg ex_mem_wr_reg, ex_mem_wr_mem;
     
-    // control signals & result
-    wire a_sel;
-    wire [31:0] alu_a;
+    // EX/MEM
+    reg ex_mem_valid;
+    reg [31:0] ex_mem_instr, ex_mem_pc_plus4, ex_mem_imm;
+    reg [31:0] ex_mem_alu_out, ex_mem_store_data;
+    reg [1:0] ex_mem_result_sel;
+    reg ex_mem_wr_reg, ex_mem_wr_mem;
+    // MEM/WB
+    reg mem_wb_valid;
+    reg [31:0] mem_wb_instr, mem_wb_pc_plus4, mem_wb_imm;
+    reg [31:0] mem_wb_alu_out, mem_wb_rd_data;
+    reg [1:0] mem_wb_result_sel;
+    reg mem_wb_wr_reg;
     wire [31:0] pc_plus4 = pc + 32'd4;
-    wire [1:0] result_sel;
-    wire [31:0] result;
-    wire wr_mem;
-    wire alu_sel;
-    wire wr_reg;
-    wire [2:0] funct3 = instr[14:12];
-    wire [6:0] funct7 = instr[31:25];
-    wire [6:0] opcode = instr[6:0];
-    wire [31:0] rd_data;
+    wire [31:0] pc_next = redirect ? redirect_target:tall ? pc:pc_plus4;
 
     pc_mux pmux(
         .pc_sel(pc_sel),
