@@ -28,18 +28,24 @@ module top(
     reg [1:0] ex_mem_result_sel;
     reg ex_mem_wr_reg, ex_mem_wr_mem;
     
-    // EX/MEM
-    reg ex_mem_valid;
-    reg [31:0] ex_mem_instr, ex_mem_pc_plus4, ex_mem_imm;
-    reg [31:0] ex_mem_alu_out, ex_mem_store_data;
-    reg [1:0] ex_mem_result_sel;
-    reg ex_mem_wr_reg, ex_mem_wr_mem;
     // MEM/WB
     reg mem_wb_valid;
     reg [31:0] mem_wb_instr, mem_wb_pc_plus4, mem_wb_imm;
     reg [31:0] mem_wb_alu_out, mem_wb_rd_data;
     reg [1:0] mem_wb_result_sel;
     reg mem_wb_wr_reg;
+
+    // feedback
+    wire stall, redirect;
+    wire [31:0] redirect_target;
+    wire [31:0] wb_result, mem_forward_data;
+    wire [4:0] wb_rd = mem_wb_instr[11:7];
+    wire [4:0] mem_rd = ex_mem_instr[11:7];
+    wire wb_write = !rst && mem_wb_valid && mem_wb_wr_reg && (wb_rd != 0);
+    wire mem_forward = ex_mem_valid && ex_mem_wr_reg && (mem_rd != 0) && (ex_mem_result_sel != RESULT_LOAD);
+
+    //1. IF: fetch sequentially unless EX redirects or ID needs a stall
+    wire [31:0] pc, instr;
     wire [31:0] pc_plus4 = pc + 32'd4;
     wire [31:0] pc_next = redirect ? redirect_target:tall ? pc:pc_plus4;
 
