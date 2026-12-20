@@ -1,32 +1,32 @@
 `include "mux.v"
+`timescale 1ns/1ps
+`default_nettype none
 
 module top(
     input clk,
     input rst
 );
-    // pc
-    wire [31:0] pc_next;
-    wire [1:0] pc_sel;
-    wire [31:0] pc;
+    localparam RESULT_LOAD = 2'b01;
 
-    // instruction memory
-    wire [31:0] instr;
-    wire [4:0] rs1 = instr[19:15];
-    wire [4:0] rs2 = instr[24:20];
-    wire [4:0] rd = instr[11:7];
+    reg if_id_valid;
+    reg [31:0] if_id_pc, if_id_pc_plus4, if_id_instr;
 
-    // alu
-    wire [31:0] rd1;
-    wire [31:0] rd2;
-    wire [3:0] alu_ctrl;
-    wire [31:0] alu_out;
-    wire zero;
-    wire less;
-    wire [31:0] alu_in;
+    // ID/EX
+    reg id_ex_valid;
+    reg [31:0] id_ex_pc, id_ex_pc_plus4, id_ex_instr;
+    reg [31:0] id_ex_rd1, id_ex_rd2, id_ex_imm;
+    reg [3:0] id_ex_alu_ctrl;
+    reg [1:0] id_ex_result_sel;
+    reg id_ex_a_sel, id_ex_alu_sel;
+    reg id_ex_branch, id_ex_jal, id_ex_jalr;
+    reg id_ex_wr_reg, id_ex_wr_mem;
 
-    // immediate generator
-    wire [2:0] imm_sel;
-    wire [31:0] imm_out;
+    // EX/MEM
+    reg ex_mem_valid;
+    reg [31:0] ex_mem_instr, ex_mem_pc_plus4, ex_mem_imm;
+    reg [31:0] ex_mem_alu_out, ex_mem_store_data;
+    reg [1:0] ex_mem_result_sel;
+    reg ex_mem_wr_reg, ex_mem_wr_mem;
     
     // control signals & result
     wire a_sel;
