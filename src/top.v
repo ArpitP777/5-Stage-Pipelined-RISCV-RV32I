@@ -123,6 +123,34 @@ module top(
         .imm_out(id_ex_imm), .in_alu(ex_alu_b)
     );
 
+    // Signed/unsigned ordering is selected by the decoded SLT/SLTU op.
+    reg branch_taken;
+    always @(*) begin
+        case (id_ex_instr[14:12])
+            3'b000: branch_taken = ex_zero;     // BEQ
+            3'b001: branch_taken = !ex_zero;    // BNE
+            3'b100, 3'b110: branch_taken = ex_less;  // BLT, BLTU
+            3'b101, 3'b111: branch_taken = !ex_less; // BGE, BGEU
+            default: branch_taken = 1'b0;
+        endcase
+    end
+    assign redirect = id_ex_valid && (id_ex_jal || id_ex_jalr ||
+                                      (id_ex_branch && branch_taken));
+    assign redirect_target = id_ex_jalr ? {ex_alu_out[31:1], 1'b0}
+                                        : id_ex_pc + id_ex_imm;
+    // A redirect cancels IF and ID only. The jump itself must write its link.
+    always @(posedge clk) begin
+        ex_mem_valid <= !rst && id_ex_valid;
+        ex_mem_instr <= id_ex_instr;
+        ex_mem_alu_out <= ex_alu_out;
+        ex_mem_store_data <= ex_rs2_data;
+        ex_mem_pc_plus4 <= id_ex_pc_plus4;
+        ex_mem_imm <= id_ex_imm;
+        ex_mem_result_sel <= id_ex_result_sel;
+        ex_mem_wr_reg <= id_ex_wr_reg;
+        ex_mem_wr_mem <= id_ex_wr_mem;
+    end
+
     // 4. MEM: the memory size, address, data and enable belong to one slot.
     wire [31:0] mem_rd_data;
     wire mem_write = !rst && ex_mem_valid && ex_mem_wr_mem;
