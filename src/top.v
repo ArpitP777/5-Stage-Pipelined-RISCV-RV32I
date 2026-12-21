@@ -122,6 +122,39 @@ module top(
         .alu_sel(id_ex_alu_sel), .rd2(ex_rs2_data),
         .imm_out(id_ex_imm), .in_alu(ex_alu_b)
     );
+
+    // 4. MEM: the memory size, address, data and enable belong to one slot.
+    wire [31:0] mem_rd_data;
+    wire mem_write = !rst && ex_mem_valid && ex_mem_wr_mem;
+    data_mem inst7(
+        .clk(clk), .wr_mem(mem_write), .alu_out(ex_mem_alu_out),
+        .wr_data(ex_mem_store_data), .funct3(ex_mem_instr[14:12]),
+        .rd_data(mem_rd_data)
+    );
+    // Only non-load results are eligible for EX/MEM forwarding.
+    result_mux mem_bypass_mux(
+        .result_sel(ex_mem_result_sel), .alu_out(ex_mem_alu_out),
+        .rd_data(32'd0), .pc_plus4(ex_mem_pc_plus4), .imm_out(ex_mem_imm),
+        .result(mem_forward_data)
+    );
+
+        always @(posedge clk) begin
+        mem_wb_valid <= !rst && ex_mem_valid;
+        mem_wb_instr <= ex_mem_instr;
+        mem_wb_alu_out <= ex_mem_alu_out;
+        mem_wb_rd_data <= mem_rd_data;
+        mem_wb_pc_plus4 <= ex_mem_pc_plus4;
+        mem_wb_imm <= ex_mem_imm;
+        mem_wb_result_sel <= ex_mem_result_sel;
+        mem_wb_wr_reg <= ex_mem_wr_reg;
+    end
+    // 5. WB: the same value feeds the register file and both EX bypasses.
+        result_mux resultmux(
+        .result_sel(mem_wb_result_sel), .alu_out(mem_wb_alu_out),
+        .rd_data(mem_wb_rd_data), .pc_plus4(mem_wb_pc_plus4),
+        .imm_out(mem_wb_imm), .result(wb_result)
+        );
+
     
     alu inst6(
         .a(ex_alu_a), .b(ex_alu_b), .alu_ctrl(id_ex_alu_ctrl),
@@ -147,58 +180,6 @@ module top(
     inst_mem inst2(
         .pc(pc),
         .inst(instr)
-    );
-
-    reg_mem inst3(
-        .clk(clk),
-        .rs1(rs1),
-        .rs2(rs2),
-        .rd_1(rd1),
-        .rd_2(rd2),
-        .wr_reg(wr_reg),
-        .result(result),
-        .rd(rd),
-        .rst(rst)
-    );
-
-    imm_gen inst4(
-        .instr(instr),
-        .imm_sel(imm_sel),
-        .imm_out(imm_out)
-    );
-
-    cu inst5(
-        .a_sel(a_sel),
-        .funct7(funct7),
-        .funct3(funct3),
-        .opcode(opcode),
-        .pc_sel(pc_sel),
-        .result_sel(result_sel),
-        .wr_mem(wr_mem),
-        .alu_ctrl(alu_ctrl),
-        .alu_sel(alu_sel),
-        .imm_sel(imm_sel),
-        .wr_reg(wr_reg),
-        .zero(zero),
-        .less(less)
-    );
-
-    alu inst6(
-        .a(alu_a),
-        .b(alu_in),
-        .alu_ctrl(alu_ctrl),
-        .alu_out(alu_out),
-        .zero(zero),
-        .less(less)
-    );
-
-    data_mem inst7(
-        .clk(clk),
-        .wr_mem(wr_mem),
-        .alu_out(alu_out),
-        .wr_data(rd2),
-        .funct3(funct3),
-        .rd_data(rd_data)
     );
 
 endmodule
