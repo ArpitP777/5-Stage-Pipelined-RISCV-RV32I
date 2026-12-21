@@ -49,13 +49,20 @@ module top(
     wire [31:0] pc_plus4 = pc + 32'd4;
     wire [31:0] pc_next = redirect ? redirect_target:tall ? pc:pc_plus4;
 
-    pc_mux pmux(
-        .pc_sel(pc_sel),
-        .pc(pc),
-        .imm_out(imm_out),
-        .alu_out(alu_out),
-        .pc_next(pc_next)
-    );
+    pc inst1(.clk(clk), .rst(rst), .pc_next(pc_next), .pc(pc));
+
+    inst_mem inst2(.pc(pc), .inst(instr));
+
+    always@(posedge clk) begin
+        if (rst||redirect) begin
+            if_id_valid <= 1'b0;
+        end else if (!stall) begin
+            if_id_valid <= 1'b1;
+            if_id_pc <= pc;
+            if_id_pc_plus4 <= pc_plus4;
+            if_id_instr <= instr;
+        end
+    end
 
     alu_a_mux alu_amux(
         .a_sel(a_sel),
