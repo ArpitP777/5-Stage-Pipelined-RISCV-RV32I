@@ -64,18 +64,68 @@ module top(
         end
     end
 
-    alu_a_mux alu_amux(
-        .a_sel(a_sel),
-        .rd1(rd1),
-        .pc(pc),
-        .in_a(alu_a)
+    //2. ID: decode the saved instruction. register writes come from WB
+    wire [4:0]  id_rs1 = if_id_instr[19:15];
+    wire [4:0]  id_rs2 = if_id_instr[24:20];
+    wire [31:0] id_rd1, id_rd2, id_imm;
+    wire [3:0]  id_alu_ctrl;
+    wire [2:0]  id_imm_sel;
+    wire [1:0]  id_result_sel;
+    wire id_wr_reg, id_wr_mem, id_alu_sel, id_a_sel;
+    wire id_uses_rs1, id_uses_rs2, id_branch, id_jal, id_jalr;
+    reg_mem inst3(
+        .clk(clk), .rst(rst), .rs1(id_rs1), .rs2(id_rs2),
+        .rd_1(id_rd1), .rd_2(id_rd2),
+        .wr_reg(wb_write), .rd(wb_rd), .result(wb_result)
     );
+    imm_gen inst4(.instr(if_id_instr), .imm_sel(id_imm_sel), .imm_out(id_imm));
+    cu inst5(
+        .opcode(if_id_instr[6:0]), .funct3(if_id_instr[14:12]),
+        .funct7(if_id_instr[31:25]),
+        .uses_rs1(id_uses_rs1), .uses_rs2(id_uses_rs2),
+        .branch(id_branch), .jal(id_jal), .jalr(id_jalr),
+        .alu_ctrl(id_alu_ctrl), .a_sel(id_a_sel), .alu_sel(id_alu_sel),
+        .imm_sel(id_imm_sel), .result_sel(id_result_sel),
+        .wr_reg(id_wr_reg), .wr_mem(id_wr_mem)
+    );
+    // a load in EX has only an address. hold PC and IF/ID for one cycle
+    // and send an invalid slot to EX while the load proceeds to MEM
+    wire [4:0] ex_rd = id_ex_instr[11:7];
+    wire ex_load = id_ex_valid && id_ex_wr_reg && (id_ex_result_sel == RESULT_LOAD);
+    assign stall = if_id_valid && ex_load && (ex_rd != 0) &&
+                   ((id_uses_rs1 && id_rs1 == ex_rd) ||
+                    (id_uses_rs2 && id_rs2 == ex_rd));
+    // invalid slots may carry stale payloads only valid bits need reset
+    always @(posedge clk) begin
+        id_ex_valid <= !rst && !redirect && !stall && if_id_valid;
+        id_ex_instr <= if_id_instr;
+        id_ex_pc <= if_id_pc;
+        id_ex_pc_plus4 <= if_id_pc_plus4;
+        id_ex_rd1 <= id_rd1;
+        id_ex_rd2 <= id_rd2;
+        id_ex_imm <= id_imm;
+        id_ex_alu_ctrl <= id_alu_ctrl;
+        id_ex_a_sel <= id_a_sel;
+        id_ex_alu_sel <= id_alu_sel;
+        id_ex_branch <= id_branch;
+        id_ex_jal <= id_jal;
+        id_ex_jalr <= id_jalr;
+        id_ex_wr_reg <= id_wr_reg;
+        id_ex_wr_mem <= id_wr_mem;
+        id_ex_result_sel <= id_result_sel;
+    end
+
+    alu_a_mux alu_amux(.a_sel(id_ex_a_sel), .rd1(ex_rs1_data),
+        .pc(id_ex_pc), .in_a(ex_alu_a));
 
     alu_mux alumux(
-        .alu_sel(alu_sel),
-        .rd2(rd2),
-        .imm_out(imm_out),
-        .in_alu(alu_in)
+        .alu_sel(id_ex_alu_sel), .rd2(ex_rs2_data),
+        .imm_out(id_ex_imm), .in_alu(ex_alu_b)
+    );
+    
+    alu inst6(
+        .a(ex_alu_a), .b(ex_alu_b), .alu_ctrl(id_ex_alu_ctrl),
+        .alu_out(ex_alu_out), .zero(ex_zero), .less(ex_less)
     );
 
     result_mux resultmux(
